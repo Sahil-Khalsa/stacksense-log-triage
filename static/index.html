@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>StackSense – AI Log & Error Triage</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background-color: #050816;
+      color: #e5e7eb;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: radial-gradient(circle at top, #1f2937 0, #020617 45%);
+      min-height: 100vh;
+    }
+
+    .app {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 24px 16px 40px;
+    }
+
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 4px;
+    }
+
+    .subtitle {
+      color: #9ca3af;
+      margin-bottom: 24px;
+      font-size: 0.95rem;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 20px;
+      align-items: flex-start;
+    }
+
+    @media (max-width: 900px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: rgba(15, 23, 42, 0.9);
+      border-radius: 16px;
+      padding: 16px 18px 18px;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.7);
+      backdrop-filter: blur(8px);
+    }
+
+    .card h2 {
+      font-size: 1.05rem;
+      margin: 0 0 6px;
+    }
+
+    .card small {
+      color: #9ca3af;
+      display: block;
+      margin-bottom: 12px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      margin-bottom: 4px;
+      color: #e5e7eb;
+    }
+
+    input[type="text"],
+    textarea,
+    select {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background-color: rgba(15, 23, 42, 0.9);
+      color: #e5e7eb;
+      font-size: 0.88rem;
+      box-sizing: border-box;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 120px;
+      max-height: 280px;
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size: 0.8rem;
+      line-height: 1.4;
+    }
+
+    input::placeholder,
+    textarea::placeholder {
+      color: #6b7280;
+    }
+
+    button {
+      margin-top: 10px;
+      padding: 9px 14px;
+      border-radius: 999px;
+      border: none;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 500;
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: #020617;
+      box-shadow: 0 10px 25px rgba(34, 197, 94, 0.35);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: default;
+      box-shadow: none;
+    }
+
+    .pill-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      font-size: 0.78rem;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.5);
+      color: #cbd5f5;
+    }
+
+    .output-card {
+      margin-top: 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      padding: 10px 12px;
+      background-color: rgba(15, 23, 42, 0.85);
+      max-height: 540px;
+      overflow: auto;
+      font-size: 0.84rem;
+      white-space: pre-wrap;
+    }
+
+    .output-card h3 {
+      font-size: 0.95rem;
+      margin: 4px 0 6px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.5);
+      padding: 2px 8px;
+      font-size: 0.75rem;
+      color: #9ca3af;
+      margin-right: 6px;
+      margin-bottom: 4px;
+    }
+
+    .sources-list {
+      margin-top: 8px;
+      padding-left: 14px;
+    }
+
+    .sources-list li {
+      margin-bottom: 6px;
+      font-size: 0.78rem;
+      color: #cbd5f5;
+    }
+
+    .hint {
+      font-size: 0.75rem;
+      color: #9ca3af;
+      margin-top: 4px;
+    }
+
+    .status {
+      font-size: 0.8rem;
+      margin-top: 6px;
+    }
+
+    .status.ok {
+      color: #4ade80;
+    }
+
+    .status.err {
+      color: #f97373;
+    }
+
+    code {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size: 0.8rem;
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <h1>StackSense – AI Log &amp; Error Triage</h1>
+      <p class="subtitle">
+        Ingest your application logs, then paste a new error and let StackSense suggest the most likely cause and next steps.
+      </p>
+    </header>
+
+    <section class="grid">
+      <!-- LEFT: Ingest logs -->
+      <div class="card">
+        <h2>1. Ingest logs</h2>
+        <small>Send historical logs / stack traces so the model has context.</small>
+
+        <label for="sourceName">Source name (service / module)</label>
+        <input id="sourceName" type="text" placeholder="e.g., payments-service, auth-api" />
+
+        <label for="tagsInput" style="margin-top: 10px;">Tags (comma-separated, optional)</label>
+        <input id="tagsInput" type="text" placeholder="prod, stripe, timeout" />
+        <p class="hint">These tags are stored as metadata and returned with matches.</p>
+
+        <label for="logText" style="margin-top: 10px;">Log text</label>
+        <textarea id="logText" placeholder="Paste logs or stack traces here..."></textarea>
+
+        <button id="ingestBtn">Ingest logs</button>
+        <div id="ingestStatus" class="status"></div>
+      </div>
+
+      <!-- RIGHT: Query errors -->
+      <div class="card">
+        <h2>2. Triage a new error</h2>
+        <small>Paste a failing stack trace or error message and get a triage summary.</small>
+
+        <label for="errorMessage">Error message / stack trace</label>
+        <textarea id="errorMessage" placeholder="Paste the error you're debugging..."></textarea>
+
+        <label for="contextText" style="margin-top: 10px;">Extra context (optional)</label>
+        <textarea id="contextText" placeholder="What were you doing? Which environment? Any recent changes?"></textarea>
+
+        <div style="display: flex; gap: 10px; margin-top: 10px; align-items: center;">
+          <div style="flex: 1;">
+            <label for="kValue">Similar log chunks (k)</label>
+            <select id="kValue">
+              <option value="3">3</option>
+              <option value="5" selected>5</option>
+              <option value="8">8</option>
+              <option value="10">10</option>
+            </select>
+          </div>
+        </div>
+
+        <button id="triageBtn">Run triage 🔎</button>
+        <div id="triageStatus" class="status"></div>
+
+        <div id="triageOutput" class="output-card" style="display: none;">
+          <h3>Summary</h3>
+          <div id="summaryText"></div>
+
+          <h3 style="margin-top: 10px;">Probable cause</h3>
+          <div id="causeText"></div>
+
+          <h3 style="margin-top: 10px;">Suggested debugging steps</h3>
+          <div id="stepsText"></div>
+
+          <h3 style="margin-top: 10px;">Suggested fix</h3>
+          <div id="fixText"></div>
+
+          <h3 style="margin-top: 12px;">Matched log snippets</h3>
+          <ul id="sourcesList" class="sources-list"></ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const ingestBtn = document.getElementById("ingestBtn");
+    const ingestStatus = document.getElementById("ingestStatus");
+    const sourceNameInput = document.getElementById("sourceName");
+    const tagsInput = document.getElementById("tagsInput");
+    const logTextInput = document.getElementById("logText");
+
+    const triageBtn = document.getElementById("triageBtn");
+    const triageStatus = document.getElementById("triageStatus");
+    const errorMessageInput = document.getElementById("errorMessage");
+    const contextTextInput = document.getElementById("contextText");
+    const kValueSelect = document.getElementById("kValue");
+
+    const triageOutput = document.getElementById("triageOutput");
+    const summaryText = document.getElementById("summaryText");
+    const causeText = document.getElementById("causeText");
+    const stepsText = document.getElementById("stepsText");
+    const fixText = document.getElementById("fixText");
+    const sourcesList = document.getElementById("sourcesList");
+
+    function parseTags(raw) {
+      if (!raw) return [];
+      return raw
+        .split(",")
+        .map(t => t.trim())
+        .filter(Boolean);
+    }
+
+    ingestBtn.addEventListener("click", async () => {
+      const sourceName = sourceNameInput.value.trim();
+      const logText = logTextInput.value.trim();
+      const tags = parseTags(tagsInput.value);
+
+      ingestStatus.textContent = "";
+      ingestStatus.className = "status";
+      if (!sourceName) {
+        ingestStatus.textContent = "Source name is required.";
+        ingestStatus.classList.add("err");
+        return;
+      }
+      if (!logText) {
+        ingestStatus.textContent = "Log text is required.";
+        ingestStatus.classList.add("err");
+        return;
+      }
+
+      ingestBtn.disabled = true;
+      ingestStatus.textContent = "Ingesting logs...";
+      try {
+        const resp = await fetch("/ingest-log", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            source_name: sourceName,
+            log_text: logText,
+            tags: tags
+          })
+        });
+
+        if (!resp.ok) {
+          const err = await resp.json().catch(() => ({}));
+          throw new Error(err.detail || `HTTP ${resp.status}`);
+        }
+
+        const data = await resp.json();
+        ingestStatus.textContent = `Ingested ${data.chunks_added} chunks from "${data.source}".`;
+        ingestStatus.classList.add("ok");
+      } catch (e) {
+        ingestStatus.textContent = "Error ingesting logs: " + e.message;
+        ingestStatus.classList.add("err");
+      } finally {
+        ingestBtn.disabled = false;
+      }
+    });
+
+    triageBtn.addEventListener("click", async () => {
+      const errorMessage = errorMessageInput.value.trim();
+      const contextText = contextTextInput.value.trim();
+      const k = parseInt(kValueSelect.value, 10) || 5;
+
+      triageStatus.textContent = "";
+      triageStatus.className = "status";
+      triageOutput.style.display = "none";
+
+      if (!errorMessage) {
+        triageStatus.textContent = "Error message / stack trace is required.";
+        triageStatus.classList.add("err");
+        return;
+      }
+
+      triageBtn.disabled = true;
+      triageStatus.textContent = "Running triage...";
+      try {
+        const resp = await fetch("/query-error", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            error_message: errorMessage,
+            context: contextText || null,
+            k: k,
+            include_sources: true
+          })
+        });
+
+        if (!resp.ok) {
+          const err = await resp.json().catch(() => ({}));
+          throw new Error(err.detail || `HTTP ${resp.status}`);
+        }
+
+        const data = await resp.json();
+        summaryText.textContent = data.summary || "(none)";
+        causeText.textContent = data.probable_cause || "(none)";
+        stepsText.textContent = data.suggested_steps || "(none)";
+        fixText.textContent = data.suggested_fix || "(none)";
+
+        sourcesList.innerHTML = "";
+        if (Array.isArray(data.sources) && data.sources.length > 0) {
+          data.sources.forEach(src => {
+            const li = document.createElement("li");
+            const meta = [];
+            if (src.source) meta.push(src.source);
+            if (Array.isArray(src.tags) && src.tags.length > 0) {
+              meta.push("[" + src.tags.join(", ") + "]");
+            }
+            if (typeof src.chunk_id === "number") {
+              meta.push(`#${src.chunk_id}`);
+            }
+            const header = meta.join(" • ");
+            li.innerHTML = `<span class="badge">${header || "snippet"}</span> ${src.snippet || ""}`;
+            sourcesList.appendChild(li);
+          });
+        } else {
+          const li = document.createElement("li");
+          li.textContent = "No matching log snippets returned.";
+          sourcesList.appendChild(li);
+        }
+
+        triageOutput.style.display = "block";
+        triageStatus.textContent = "Triage complete.";
+        triageStatus.classList.add("ok");
+      } catch (e) {
+        triageStatus.textContent = "Error during triage: " + e.message;
+        triageStatus.classList.add("err");
+      } finally {
+        triageBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
